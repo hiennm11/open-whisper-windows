@@ -22,7 +22,7 @@ MODES: dict[PressedKey, Mode] = {
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Local push-to-talk voice input.")
-    parser.add_argument("--model", help="Whisper model (default: small)")
+    parser.add_argument("--model", help="Whisper model (default: large-v3)")
     parser.add_argument(
         "--device", choices=["cuda", "cpu"], help="Default: auto-detect"
     )
@@ -40,7 +40,7 @@ def main() -> None:
     if args.device:
         device = args.device
         compute_type = "float16" if device == "cuda" else "int8"
-    model_name = args.model or "small"
+    model_name = args.model or "large-v3"
 
     print(f"Loading {model_name} on {device} ({compute_type})...")
     transcriber = Transcriber(load_model(model_name, device, compute_type))
