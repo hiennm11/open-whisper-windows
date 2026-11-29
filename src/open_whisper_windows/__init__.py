@@ -44,8 +44,8 @@ def main() -> None:
             try:
                 text = transcriber.transcribe(audio, mode.language)
                 if text:
-                    print(f"[{mode.name}] {text}")
-                    paste_text(text)
+                    target = paste_text(text)
+                    print(f"[{mode.name}] {text}  -> {target!r}")
             except Exception as exc:  # noqa: BLE001 - keep the app alive on one bad clip
                 print(f"Error: {exc}")
 
