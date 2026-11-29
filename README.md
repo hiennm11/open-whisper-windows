@@ -17,9 +17,9 @@ Hold a key while you speak. Release it to transcribe and paste.
 | F10 | Vietnamese |
 | F11 | English |
 
-Options: `--model <name>` and `--device cuda|cpu`. The default is `medium`. Use `--model large-v3` for the best accuracy; it is about twice as slow on CPU. The first run downloads the model.
+Options: `--model <name>` and `--device cuda|cpu`. The default is `small`: about 4 s for a 7 s clip on an 8-core CPU. `--model medium` takes about 10 s and `--model large-v3` about 18 s. The first run downloads the model.
 
-The app pastes with Ctrl+V and restores your clipboard afterwards.
+The app pastes with Ctrl+V and restores your clipboard afterwards. In a window that hosts a [herdr](https://herdr.dev) client, OS key events do not reach the panes, so the app sends the text to the focused pane with `herdr pane send-text` instead. Multi-line text is not supported on that path.
 
 ## Development
 
