@@ -6,10 +6,11 @@ from pathlib import Path
 from pynput import keyboard
 
 from .archive import Archive
+from .groq import GroqTranscriber, load_keys
 from .hotkey import Mode, PushToTalk
 from .paster import paste_text
 from .recorder import Recorder
-from .transcriber import Transcriber, detect_device, load_model
+from .transcriber import FallbackTranscriber, Transcriber, detect_device, load_model
 
 type PressedKey = keyboard.Key | keyboard.KeyCode | None
 
@@ -19,10 +20,22 @@ MODES: dict[PressedKey, Mode] = {
     keyboard.Key.f11: Mode("en", "en"),
 }
 
+GROQ_KEYS_FILE = Path(".groq")
+
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Local push-to-talk voice input.")
-    parser.add_argument("--model", help="Whisper model (default: turbo)")
+    parser = argparse.ArgumentParser(description="Push-to-talk voice input.")
+    parser.add_argument(
+        "--backend",
+        choices=["groq", "local"],
+        default="groq",
+        help="groq uploads the audio to Groq and falls back to the local model "
+        "when Groq is unavailable (default: groq)",
+    )
+    parser.add_argument(
+        "--model",
+        help="Local Whisper model, also used as the fallback (default: turbo)",
+    )
     parser.add_argument(
         "--device", choices=["cuda", "cpu"], help="Default: auto-detect"
     )
@@ -35,15 +48,26 @@ def main() -> None:
         "(default dir: ./recordings)",
     )
     args = parser.parse_args()
-
-    device, compute_type = detect_device()
-    if args.device:
-        device = args.device
-        compute_type = "float16" if device == "cuda" else "int8"
     model_name = args.model or "turbo"
 
-    print(f"Loading {model_name} on {device} ({compute_type})...")
-    transcriber = Transcriber(load_model(model_name, device, compute_type))
+    def make_local() -> Transcriber:
+        device, compute_type = detect_device()
+        if args.device:
+            device = args.device
+            compute_type = "float16" if device == "cuda" else "int8"
+        print(f"Loading {model_name} on {device} ({compute_type})...")
+        return Transcriber(load_model(model_name, device, compute_type), model_name)
+
+    transcriber: Transcriber | FallbackTranscriber
+    keys = load_keys(GROQ_KEYS_FILE) if args.backend == "groq" else []
+    if keys:
+        transcriber = FallbackTranscriber(GroqTranscriber(keys), make_local)
+        print(f"Using Groq ({len(keys)} key(s)); local {model_name} is the fallback.")
+    else:
+        if args.backend == "groq":
+            print(f"No keys in {GROQ_KEYS_FILE}; using the local model.")
+        transcriber = make_local()
+
     archive = Archive(Path(args.save_audio)) if args.save_audio else None
     recorder = Recorder()
     jobs: queue.Queue = queue.Queue()
@@ -55,7 +79,7 @@ def main() -> None:
             try:
                 text = transcriber.transcribe(audio, mode.language)
                 if archive is not None:
-                    archive.save(audio, mode.name, model_name, text)
+                    archive.save(audio, mode.name, transcriber.name, text)
                 if text:
                     target = paste_text(text)
                     print(f"[{mode.name}] {text}  -> {target!r}")

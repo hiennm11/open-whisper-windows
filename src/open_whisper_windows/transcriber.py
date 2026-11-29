@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any, Protocol
 
 import numpy as np
@@ -10,6 +11,10 @@ AUTO_LANGUAGES = ("vi", "en")
 
 class _Model(Protocol):
     def transcribe(self, audio: Any, **kwargs: Any) -> Any: ...
+
+
+class BackendUnavailable(Exception):
+    """A transcriber cannot serve this request (network, quota, bad key)."""
 
 
 def load_model(name: str, device: str, compute_type: str) -> Any:
@@ -30,8 +35,9 @@ def detect_device() -> tuple[str, str]:
 
 
 class Transcriber:
-    def __init__(self, model: _Model) -> None:
+    def __init__(self, model: _Model, name: str = "local") -> None:
         self._model = model
+        self.name = name
 
     def transcribe(self, audio: np.ndarray, language: str | None) -> str:
         if len(audio) < MIN_SECONDS * SAMPLE_RATE:
@@ -50,3 +56,27 @@ class Transcriber:
                 audio, language=best, vad_filter=True
             )
         return " ".join(s.text.strip() for s in segments).strip()
+
+
+class FallbackTranscriber:
+    """Uses `primary`; when it raises BackendUnavailable, decodes with the local
+    model instead. The local model loads on the first failure, not at startup.
+    `name` is whichever transcriber served the last call."""
+
+    def __init__(self, primary: Any, make_fallback: Callable[[], Any]) -> None:
+        self._primary = primary
+        self._make_fallback = make_fallback
+        self._fallback: Any = None
+        self.name: str = primary.name
+
+    def transcribe(self, audio: np.ndarray, language: str | None) -> str:
+        try:
+            text = self._primary.transcribe(audio, language)
+        except BackendUnavailable as exc:
+            print(f"{self._primary.name} unavailable ({exc}); using the local model.")
+            if self._fallback is None:
+                self._fallback = self._make_fallback()
+            self.name = self._fallback.name
+            return self._fallback.transcribe(audio, language)
+        self.name = self._primary.name
+        return text
