@@ -35,9 +35,11 @@ def main() -> None:
     )
     parser.add_argument(
         "--stream",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="cut the speech at pauses of 1 s while the key is held and paste each "
-        "piece as soon as it is transcribed (default: paste once, on release)",
+        "piece as soon as it is transcribed; --no-stream pastes once, on release "
+        "(default: on)",
     )
     parser.add_argument(
         "--model",
