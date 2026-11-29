@@ -17,7 +17,14 @@ MODES = {
 
 
 def main() -> None:
-    print("Hello from open-whisper-windows!")
+    parser = argparse.ArgumentParser(description="Local push-to-talk voice input.")
+    parser.add_argument(
+        "--model", help="Whisper model (default: large-v3 on GPU, small on CPU)"
+    )
+    parser.add_argument(
+        "--device", choices=["cuda", "cpu"], help="Default: auto-detect"
+    )
+    args = parser.parse_args()
 
     device, compute_type = detect_device()
     if args.device:
