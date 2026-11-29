@@ -27,9 +27,10 @@ def one_second():
 
 def test_joins_segments_and_passes_language_with_vad():
     model = FakeModel([" refactor cái ", "function này "])
-    audio = np.zeros(SAMPLE_RATE, dtype=np.float32)
-    assert Transcriber(model).transcribe(audio, "vi") == "refactor cái function này"
-    assert model.kwargs == {"language": "vi", "vad_filter": True}
+    assert (
+        Transcriber(model).transcribe(one_second(), "vi") == "refactor cái function này"
+    )
+    assert model.calls == [{"language": "vi", "vad_filter": True}]
 
 
 def test_too_short_audio_skips_model():

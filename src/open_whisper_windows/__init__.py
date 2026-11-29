@@ -20,8 +20,7 @@ MODES: dict[PressedKey, Mode] = {
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Local push-to-talk voice input.")
-    parser.add_argument(
-    )
+    parser.add_argument("--model", help="Whisper model (default: large-v3)")
     parser.add_argument(
         "--device", choices=["cuda", "cpu"], help="Default: auto-detect"
     )
