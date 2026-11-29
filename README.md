@@ -17,7 +17,7 @@ Hold a key while you speak. Release it to transcribe and paste.
 | F10 | Vietnamese |
 | F11 | English |
 
-Options: `--model <name>` and `--device cuda|cpu`. The default is `large-v3` on an NVIDIA GPU and `small` on CPU. The first run downloads the model.
+Options: `--model <name>` and `--device cuda|cpu`. The default is `medium`. Use `--model large-v3` for the best accuracy; it is about twice as slow on CPU. The first run downloads the model.
 
 The app pastes with Ctrl+V and restores your clipboard afterwards.
 
