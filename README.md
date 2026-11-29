@@ -33,6 +33,15 @@ By default the app cuts your speech at pauses of 1 s while you still hold the ke
 
 The app pastes with Ctrl+V and restores your clipboard afterwards. In a window that hosts a [herdr](https://herdr.dev) client, OS key events do not reach the panes, so the app sends the text to the focused pane with `herdr pane send-text` instead. Multi-line text is not supported on that path.
 
+## Start at login
+
+```
+uv run python scripts/startup.py install
+uv run python scripts/startup.py uninstall
+```
+
+`install` puts a shortcut in your Startup folder. It starts the app at login with no console window, with this checkout as the working directory, so `.groq` and `recordings/` resolve there. Run `install` again on each machine or after you move the checkout, because the paths are computed from where the script sits. The app writes its output to `open-whisper-windows.log` in the checkout; use `--log-file <path>` to choose another file. To stop a running copy, end the `pythonw.exe` process in Task Manager. The shortcut starts the app at the next login only, and I have not tested a full logoff or restart.
+
 ## Development
 
 ```

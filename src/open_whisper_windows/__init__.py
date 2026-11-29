@@ -1,5 +1,6 @@
 import argparse
 import queue
+import sys
 import threading
 from pathlib import Path
 
@@ -49,6 +50,12 @@ def main() -> None:
         "--device", choices=["cuda", "cpu"], help="Default: auto-detect"
     )
     parser.add_argument(
+        "--log-file",
+        type=Path,
+        help="append everything the app prints, and any traceback, to this file; "
+        "needed when it runs without a console",
+    )
+    parser.add_argument(
         "--save-audio",
         nargs="?",
         const="recordings",
@@ -57,6 +64,10 @@ def main() -> None:
         "json with the transcript (default dir: ./recordings)",
     )
     args = parser.parse_args()
+    if args.log_file:
+        # pythonw has no console, so stdout and stderr are None there.
+        log = args.log_file.open("a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = log
     model_name = args.model or "turbo"
 
     def make_local() -> Transcriber:

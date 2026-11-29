@@ -8,3 +8,4 @@ dist/
 # Voice recordings and transcripts (personal data)
 recordings/
 .groq
+*.log
