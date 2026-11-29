@@ -1,6 +1,6 @@
 """Push-to-talk state machine. No OS imports, so it is unit-testable."""
 
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Mapping
 from dataclasses import dataclass
 
 
@@ -10,21 +10,21 @@ class Mode:
     language: str | None  # None = Whisper auto-detect
 
 
-class PushToTalk:
+class PushToTalk[K: Hashable]:
     """Hold a bound key to record; release it to stop. One mode at a time."""
 
     def __init__(
         self,
-        bindings: dict[Hashable, Mode],
+        bindings: Mapping[K, Mode],
         on_start: Callable[[Mode], None],
         on_stop: Callable[[Mode], None],
     ) -> None:
         self._bindings = bindings
         self._on_start = on_start
         self._on_stop = on_stop
-        self._active: tuple[Hashable, Mode] | None = None
+        self._active: tuple[K, Mode] | None = None
 
-    def press(self, key: Hashable) -> None:
+    def press(self, key: K) -> None:
         mode = self._bindings.get(key)
         # Key auto-repeat sends many presses while held; also ignore a second
         # bound key pressed while another is already recording.
@@ -33,7 +33,7 @@ class PushToTalk:
         self._active = (key, mode)
         self._on_start(mode)
 
-    def release(self, key: Hashable) -> None:
+    def release(self, key: K) -> None:
         if self._active is None or self._active[0] != key:
             return
         _, mode = self._active
