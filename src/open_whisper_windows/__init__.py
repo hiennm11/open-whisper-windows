@@ -10,6 +10,7 @@ from .groq import GroqTranscriber, load_keys
 from .hotkey import Mode, PushToTalk
 from .paster import paste_text
 from .recorder import Recorder
+from .stream import Stitcher, Streamer
 from .transcriber import FallbackTranscriber, Transcriber, detect_device, load_model
 
 type PressedKey = keyboard.Key | keyboard.KeyCode | None
@@ -33,6 +34,12 @@ def main() -> None:
         "when Groq is unavailable (default: groq)",
     )
     parser.add_argument(
+        "--stream",
+        action="store_true",
+        help="cut the speech at pauses of 1 s while the key is held and paste each "
+        "piece as soon as it is transcribed (default: paste once, on release)",
+    )
+    parser.add_argument(
         "--model",
         help="Local Whisper model, also used as the fallback (default: turbo)",
     )
@@ -44,8 +51,8 @@ def main() -> None:
         nargs="?",
         const="recordings",
         metavar="DIR",
-        help="Save each utterance as a 16 kHz wav plus a json with the transcript "
-        "(default dir: ./recordings)",
+        help="Save each utterance (each piece with --stream) as a 16 kHz wav plus a "
+        "json with the transcript (default dir: ./recordings)",
     )
     args = parser.parse_args()
     model_name = args.model or "turbo"
@@ -71,16 +78,21 @@ def main() -> None:
     archive = Archive(Path(args.save_audio)) if args.save_audio else None
     recorder = Recorder()
     jobs: queue.Queue = queue.Queue()
+    stitcher = Stitcher()
 
     def worker() -> None:
         # Transcribe off the listener thread so key events are never blocked.
         while True:
-            audio, mode = jobs.get()
+            audio, mode, first = jobs.get()
             try:
                 text = transcriber.transcribe(audio, mode.language)
                 if archive is not None:
                     archive.save(audio, mode.name, transcriber.name, text)
-                if text:
+                if args.stream:
+                    if first:
+                        stitcher.reset()
+                    text = stitcher.join(text)
+                if text.strip():
                     target = paste_text(text)
                     print(f"[{mode.name}] {text}  -> {target!r}")
             except Exception as exc:  # noqa: BLE001 - keep the app alive on one bad clip
@@ -88,12 +100,22 @@ def main() -> None:
 
     threading.Thread(target=worker, daemon=True).start()
 
+    streamer = Streamer(lambda chunk, mode, first: jobs.put((chunk, mode, first)))
+
     def on_start(mode: Mode) -> None:
         print(f"Recording [{mode.name}]...")
-        recorder.start()
+        if args.stream:
+            streamer.start(mode)
+            recorder.start(streamer.push)
+        else:
+            recorder.start()
 
     def on_stop(mode: Mode) -> None:
-        jobs.put((recorder.stop(), mode))
+        audio = recorder.stop()
+        if args.stream:
+            streamer.finish()
+        else:
+            jobs.put((audio, mode, True))
 
     ptt = PushToTalk(MODES, on_start, on_stop)
     print("Hold F9 (auto), F10 (Vietnamese) or F11 (English) to talk. Ctrl+C to quit.")

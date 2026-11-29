@@ -27,6 +27,10 @@ When Groq is unreachable or every key is rejected, the app decodes with the loca
 
 Options: `--backend groq|local`, `--model <name>` and `--device cuda|cpu`. The last two choose the local model. The local default is `turbo` (large-v3-turbo): 4.8% word error on the same sentences, about 7 s per sentence on an 8-core CPU. `--model large-v3` gives 3.2% at about 10 to 15 s, `--model medium` 8.0% at about 7 s and `--model small` 16.8% at about 2 s. The first local run downloads the model.
 
+## Streaming
+
+`--stream` cuts your speech at pauses of 1 s while you still hold the key, and pastes each piece as soon as it is transcribed. Without it the app pastes once, on release. On a 25 s recording with pauses, `--stream` and one request gave the same words (0 of 37 wrong), but the first piece is on screen long before the key is released, where one request took 9 s after release. Each piece is one Groq request, about 9 to 10 requests per minute of continuous speech against the 20 per minute limit. A piece that ends mid-sentence loses the ellipsis Whisper adds, and the next piece starts in lower case. Text already pasted is never edited. The 1 s pause was chosen on that one recording, so treat it as a starting point.
+
 The app pastes with Ctrl+V and restores your clipboard afterwards. In a window that hosts a [herdr](https://herdr.dev) client, OS key events do not reach the panes, so the app sends the text to the focused pane with `herdr pane send-text` instead. Multi-line text is not supported on that path.
 
 ## Development

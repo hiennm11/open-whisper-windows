@@ -1,4 +1,5 @@
 import threading
+from collections.abc import Callable
 
 import numpy as np
 import sounddevice as sd
@@ -11,13 +12,21 @@ class Recorder:
         self._chunks: list[np.ndarray] = []
         self._lock = threading.Lock()
         self._stream: sd.InputStream | None = None
+        self._on_samples: Callable[[np.ndarray], None] | None = None
 
     def _callback(self, indata: np.ndarray, frames: int, time, status) -> None:
+        block = indata[:, 0].copy()
+        if self._on_samples is not None:
+            self._on_samples(block)
+            return
         with self._lock:
-            self._chunks.append(indata[:, 0].copy())
+            self._chunks.append(block)
 
-    def start(self) -> None:
+    def start(self, on_samples: Callable[[np.ndarray], None] | None = None) -> None:
+        """Record. With `on_samples`, each block goes there as it arrives and
+        `stop` returns nothing; otherwise `stop` returns everything recorded."""
         self._chunks = []
+        self._on_samples = on_samples
         self._stream = sd.InputStream(
             samplerate=SAMPLE_RATE,
             channels=1,
